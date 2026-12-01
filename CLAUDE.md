@@ -30,7 +30,8 @@ app + Supabase son la **fuente de verdad**.
    nada del schema `z_fp`.** Ruca Edén vive en el schema **`public`** y posee
    exactamente estas tablas: `attribution_overrides, category_map, entregas,
    res_cobradas, res_invitaciones, reservation_nights, reservations, transactions,
-   tx_links, warnings, calendar_sources, contract_links, cuenta_movimientos`;
+   tx_links, warnings, calendar_sources, contract_links, cuenta_movimientos,
+   inventory_items, inventory_photos, inventory_checklist_items, inventory_checklist`;
    y estas vistas (`v_`): `v_booking_alerts,
    v_future_reservations, v_monthly_summary, v_occupancy, v_pagos_fijos,
    v_pagos_fijos_sheet, v_revenue_by_platform`. Nunca corras sentencias en bloque
@@ -43,6 +44,13 @@ app + Supabase son la **fuente de verdad**.
 - **`src/app/<seccion>/page.tsx`** — páginas (Server Components, `force-dynamic`).
   Pestañas: `dashboard`, `pagos-fijos`, `alquileres`, `ingresos-egresos`,
   `resumen`, `asistente`. `/` redirige a `/pagos-fijos`. Nav en `NavTabs.tsx`.
+- **`/inventario`** (🛏️ Inventario, 2026-12-01): equipamiento/marcas/medidas por
+  cabaña (`inventory_items`) + checklist "qué hay en cada cabaña"
+  (`inventory_checklist*`). Fotos en la base como `bytea` (`inventory_photos`),
+  achicadas en el navegador a ~1600px JPEG y servidas por
+  `src/app/inventario/foto/[id]/route.ts` (detrás del Basic Auth). Se eligió bytea
+  y no Supabase Storage porque no tenemos service key y un bucket con políticas
+  `anon` quedaría abierto a cualquiera con la publishable key.
 - **`src/db/*.ts`** — funciones de **lectura** (SELECT). Una por área:
   `reservations`, `transactions`, `dashboard`, `resumen`, `pagosFijos`.
 - **`src/actions/*.ts`** — **Server Actions** (`"use server"`) que escriben:

@@ -12,6 +12,7 @@ const TABS = [
   { href: "/resumen", label: "Resumen" },
   { href: "/mensajes", label: "✉️ Mensajes" },
   { href: "/servicios", label: "Servicios" },
+  { href: "/inventario", label: "🛏️ Inventario" },
   { href: "/asistente", label: "✨ Asistente" },
 ];
 
