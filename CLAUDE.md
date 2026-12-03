@@ -31,7 +31,8 @@ app + Supabase son la **fuente de verdad**.
    exactamente estas tablas: `attribution_overrides, category_map, entregas,
    res_cobradas, res_invitaciones, reservation_nights, reservations, transactions,
    tx_links, warnings, calendar_sources, contract_links, cuenta_movimientos,
-   inventory_items, inventory_photos, inventory_checklist_items, inventory_checklist`;
+   inventory_items, inventory_photos, inventory_checklist_items, inventory_checklist,
+   deudas`;
    y estas vistas (`v_`): `v_booking_alerts,
    v_future_reservations, v_monthly_summary, v_occupancy, v_pagos_fijos,
    v_pagos_fijos_sheet, v_revenue_by_platform`. Nunca corras sentencias en bloque
@@ -126,6 +127,14 @@ serverless, así que:
   "Alquileres" siguen restando solos (Mimi no quiere aceptarlos).
 - **Entregas** tienen destino `to_holder` (NULL = Mica). Por defecto la plata
   termina en Carlos; "Lo tiene" muestra "Mica → Carlos ✓ fecha".
+- **Camino de la plata / deudas (2026-12-03):** `transactions.holder` = destino
+  FINAL de la plata (casi siempre Carlos; Santander = la cuenta; Paypal) y
+  `transactions.route` = el camino en texto ("Gustavo → Financiera 16/01/26 →
+  Carlos"). "Plata en manos de Carlos" = todo lo que alguna vez le llegó.
+  Tabla `deudas` (saldo_inicial / pago): "Le debemos a Mica" = "Pagar Micaela" de
+  la planilla (7.967,64 al 05/05/2026) + gastos con Micaela MP posteriores − pagos.
+  "Le debemos a Carlos" = gastos Carlos + Carlos Amex − lo que recibió − pagos.
+  Todo al fondo del Dashboard (`DeudasPanel`).
 - Feature reciente: **cancelar con cobro** — si una reserva se cancela tarde y se
   cobró seña/penalidad, `cancelReservation` crea un ingreso vinculado; en
   Ingresos/Egresos se resalta en rojo detectando `reservations.cancelled_at`

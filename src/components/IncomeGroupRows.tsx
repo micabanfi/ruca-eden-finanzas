@@ -25,6 +25,13 @@ export function holderOf(t: Tx): string | null {
 /** Camino de la plata: "Mica → Carlos ✓ 25/11" si se registró la entrega. */
 function HolderPath({ t }: { t: Tx }) {
   const holder = holderOf(t);
+  // camino histórico en texto (cobros viejos): se muestra tal cual
+  if (t.route && !t.entrega_id)
+    return (
+      <span className="inline-block max-w-44 truncate align-bottom text-amber-900" title={t.route}>
+        {t.route}
+      </span>
+    );
   if (!t.entrega_id) return <span>{holder}</span>;
   const from = t.entrega_holder ?? holder;
   const to = t.entrega_to_holder ?? "Mica";

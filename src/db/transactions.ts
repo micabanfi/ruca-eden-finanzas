@@ -43,6 +43,8 @@ export interface Tx {
   grp_cobrado_usd: string | null;
   grp_n: number | null;
   cabin: string | null;
+  /** camino de la plata en texto, ej. "Gustavo → Financiera 16/01/26 → Carlos" */
+  route: string | null;
 }
 
 export async function getTransactionsByYear(year: number): Promise<Tx[]> {
@@ -56,7 +58,7 @@ export async function getTransactionsByYear(year: number): Promise<Tx[]> {
            e.amount_ars AS entrega_amount_ars, e.currency AS entrega_currency,
            e.notes AS entrega_notes, e.to_holder AS entrega_to_holder,
            t.part, to_char(t.paid_on,'YYYY-MM-DD') AS paid_on,
-           r.discount_usd AS res_discount_usd, t.cabin,
+           r.discount_usd AS res_discount_usd, t.cabin, t.route,
            g.total AS grp_total_usd, g.discount AS grp_discount_usd,
            g.cobrado AS grp_cobrado_usd, g.n AS grp_n
     FROM transactions t

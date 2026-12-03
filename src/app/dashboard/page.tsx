@@ -1,5 +1,13 @@
 import DashboardCharts from "@/components/DashboardCharts";
 import DashboardYearTabs from "@/components/DashboardYearTabs";
+import DeudasPanel from "@/components/DeudasPanel";
+import {
+  getCarlosPorAnio,
+  getDeudaMica,
+  getEgresosPorMetodo,
+  getPagosCarlos,
+  getPagosDeuda,
+} from "@/db/deudas";
 import { readWithRetry } from "@/lib/db";
 import {
   getGastosPorGrupo,
@@ -57,6 +65,16 @@ export default async function DashboardPage({
       ? await readWithRetry(() => getProyeccionAnual(year))
       : null;
 
+  // Al fondo: métodos de pago de gastos + deudas con Mica/Carlos (otro batch,
+  // así no se pasa del `max` del pool).
+  const [egMetodos, carlos, deudaMica, pagosDeuda, pagosCarlos] = await Promise.all([
+    readWithRetry(() => getEgresosPorMetodo()),
+    readWithRetry(() => getCarlosPorAnio()),
+    readWithRetry(() => getDeudaMica()),
+    readWithRetry(() => getPagosDeuda()),
+    readWithRetry(() => getPagosCarlos()),
+  ]);
+
   return (
     <div className="space-y-3">
       <DashboardYearTabs years={years} current={esGlobal ? "global" : String(year)} />
@@ -75,6 +93,8 @@ export default async function DashboardPage({
         temporadas={temporadas}
         proyeccion={proyeccion}
       />
+      <DeudasPanel metodos={egMetodos} carlos={carlos} mica={deudaMica} pagos={pagosDeuda}
+        pagosCarlos={pagosCarlos} year={year} />
     </div>
   );
 }
