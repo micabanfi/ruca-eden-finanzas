@@ -42,7 +42,8 @@ function LoTieneCell({ t }: { t: Tx }) {
   return (
     <EditableTxCell id={t.id} field="holder" type="select" options={HOLDERS}
       raw={holder ?? ""} className={`${td} whitespace-nowrap`}
-      after={holder ? <EntregaPopup tx={t} holder={holder} /> : undefined}>
+      after={holder && (t.entrega_id || holder !== "Santander")
+        ? <EntregaPopup tx={t} holder={holder} /> : undefined}>
       <HolderPath t={t} />
     </EditableTxCell>
   );

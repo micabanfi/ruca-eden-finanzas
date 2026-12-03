@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { addEntrega, cancelEntrega, restoreEntrega, updateEntrega } from "@/actions/cobros";
 import CurrencyAmount from "@/components/forms/CurrencyAmount";
 import type { Entrega, HolderBalance } from "@/db/transactions";
-import { HOLDERS } from "@/lib/catalog";
+import { ACCOUNT_HOLDERS, HOLDERS } from "@/lib/catalog";
 import { fmtARS, fmtDate, fmtUSD } from "@/lib/format";
 
 // a quién se le pasa la plata por defecto: casi siempre termina en Carlos (Mimi 2026-12-03)
@@ -89,7 +89,7 @@ export default function HoldersBox({
           <label className="flex flex-col">
             A quién
             <select name="to_holder" defaultValue={DEFAULT_TO} className={input}>
-              {HOLDERS.filter((h) => h !== "Paypal").map((h) => (
+              {HOLDERS.filter((h) => !ACCOUNT_HOLDERS.includes(h)).map((h) => (
                 <option key={h}>{h}</option>
               ))}
             </select>
@@ -176,7 +176,7 @@ function EntregaHistRow({ e }: { e: Entrega }) {
           <label className="flex flex-col">
             A quién
             <select name="to_holder" defaultValue={e.to_holder ?? "Mica"} className={input}>
-              {HOLDERS.filter((h) => h !== "Paypal").map((h) => (
+              {HOLDERS.filter((h) => !ACCOUNT_HOLDERS.includes(h)).map((h) => (
                 <option key={h}>{h}</option>
               ))}
             </select>

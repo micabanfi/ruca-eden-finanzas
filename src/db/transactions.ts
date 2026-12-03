@@ -175,7 +175,8 @@ export async function getHolderBalances(): Promise<HolderBalance[]> {
     SELECT holder, ROUND(SUM(d_usd), 2) AS balance_usd,
            ROUND(SUM(d_ars), 2) AS balance_ars
     FROM movs
-    WHERE holder IS NOT NULL AND holder <> 'Mica'
+    -- Mica = la dueña; Santander = la cuenta (tiene su propio cuadro)
+    WHERE holder IS NOT NULL AND holder NOT IN ('Mica', 'Santander')
     GROUP BY holder
     HAVING ABS(SUM(d_usd)) > 0.01 OR ABS(SUM(d_ars)) > 0.01
     ORDER BY 2 DESC, 3 DESC`;

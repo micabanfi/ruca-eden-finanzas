@@ -337,9 +337,9 @@ function PendientesBanco({
   pending: boolean;
   run: (action: () => Promise<{ ok: boolean; error?: string }>) => void;
 }) {
+  // los marcados "ya estaba" no se muestran (Mimi: "marean"; quedan en la base)
   const activos = pendientes.filter((p) => !p.ignored);
-  const ignorados = pendientes.filter((p) => p.ignored);
-  if (pendientes.length === 0) return null;
+  if (activos.length === 0) return null;
   return (
     <div className="mt-2 space-y-1">
       {activos.length > 0 && (
@@ -384,22 +384,6 @@ function PendientesBanco({
             </form>
           ))}
         </div>
-      )}
-      {ignorados.length > 0 && (
-        <details className="text-neutral-500">
-          <summary className="cursor-pointer">No sumados al banco ({ignorados.length})</summary>
-          <ul className="mt-1 space-y-0.5">
-            {ignorados.map((p) => (
-              <li key={`i${p.source}${p.id}`} className="flex items-center gap-2">
-                <span>{fmtDate(p.date)} · {p.concepto} · {Number(p.amount_ars) ? fmtARS(p.amount_ars, 2) : fmtUSD(p.amount_usd)}</span>
-                <button type="button" disabled={pending}
-                  onClick={() => run(() => ignorarPendiente(p.source, p.id, false))}
-                  title="Volver a 'para aceptar'"
-                  className="rounded px-1.5 text-neutral-400 hover:bg-green-100 hover:text-green-700 disabled:opacity-50">↩</button>
-              </li>
-            ))}
-          </ul>
-        </details>
       )}
     </div>
   );

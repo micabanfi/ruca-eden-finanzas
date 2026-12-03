@@ -116,10 +116,13 @@ serverless, así que:
   "⚠ cobrado X de Y" si no da el total; "está bien" guarda la diferencia en
   `reservations.discount_usd` (descuentos acordados, ej. Peroti −30).
   Comisiones de terceros: sólo en notas, nunca egreso/ingreso.
-- **Banco Santander:** los cobros con método "Alquileres" y las señas con cuenta
-  Santander NO suman solos: van a "Movimientos para aceptar"; aceptar crea un
-  `cuenta_movimientos` con `transaction_id`/`reservation_id`; "Ya estaba / no va"
-  setea `bank_ignored_at`/`deposit_bank_ignored_at` (reversible). Los egresos
+- **Banco Santander:** un ingreso que entra a la cuenta se carga con método
+  **"Transferencia"** y **Lo tiene: "Santander"** ("Mica" = plata física en mano;
+  "Alquileres" es sólo para EGRESOS de la cuenta débito). Esos cobros y las señas
+  con cuenta Santander NO suman solos: van a "Movimientos para aceptar"; aceptar
+  crea un `cuenta_movimientos` con `transaction_id`/`reservation_id`; "Ya estaba /
+  no va" setea `bank_ignored_at`/`deposit_bank_ignored_at` y desaparecen de la
+  vista (no se listan: "marean"). Los egresos
   "Alquileres" siguen restando solos (Mimi no quiere aceptarlos).
 - **Entregas** tienen destino `to_holder` (NULL = Mica). Por defecto la plata
   termina en Carlos; "Lo tiene" muestra "Mica → Carlos ✓ fecha".

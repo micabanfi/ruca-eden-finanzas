@@ -11,10 +11,10 @@ function revalidate() {
 }
 
 /** Método de pago del ingreso de la seña a partir de "Cuenta seña" de la reserva.
- *  Santander = cuenta débito = método "Alquileres" (ver catalog.ts). */
+ *  A Santander = "Transferencia" y la tiene Santander (ver catalog.ts). */
 function senaMethod(account: string | null): string | null {
   if (!account) return null;
-  return /santander|alquileres/i.test(account) ? "Alquileres" : account;
+  return /santander|alquileres/i.test(account) ? "Transferencia" : account;
 }
 
 /** Cobrar una reserva. La fecha del ingreso es SIEMPRE el checkin (así se ve en

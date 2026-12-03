@@ -14,10 +14,13 @@ export default function PaymentMethodField({
   inputClass,
   defaultValue = "",
   required = false,
+  onChange,
 }: {
   inputClass: string;
   defaultValue?: string;
   required?: boolean;
+  /** avisa el método elegido (ej. "Transferencia" → Lo tiene: Santander) */
+  onChange?: (value: string) => void;
 }) {
   const [other, setOther] = useState(false);
   return (
@@ -50,6 +53,7 @@ export default function PaymentMethodField({
           className={inputClass}
           onChange={(e) => {
             if (e.target.value === "__otro__") setOther(true);
+            else onChange?.(e.target.value);
           }}
         >
           <option value="">—</option>

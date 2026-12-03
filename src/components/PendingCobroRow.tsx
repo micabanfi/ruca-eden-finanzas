@@ -12,15 +12,17 @@ import { fmtARS, fmtDate, fmtUSD } from "@/lib/format";
 
 function HolderSelect({
   name,
-  defaultValue,
+  value,
+  onChange,
   inputClass,
 }: {
   name: string;
-  defaultValue: string;
+  value: string;
+  onChange: (v: string) => void;
   inputClass: string;
 }) {
   return (
-    <select name={name} defaultValue={defaultValue} className={inputClass}>
+    <select name={name} value={value} onChange={(e) => onChange(e.target.value)} className={inputClass}>
       <option value="">—</option>
       {HOLDERS.map((h) => (
         <option key={h}>{h}</option>
@@ -66,9 +68,11 @@ export default function PendingCobroRow({ p }: { p: PendingCobro }) {
   const total = p.total_usd ? Number(p.total_usd) : null;
   // AirBnb: el cobro entra por Paypal y queda ahí hasta retirarlo
   const esAirbnb = p.platform === "AirBnb";
-  // seña a una cuenta (Santander, MP…) = la tiene Mica
-  const holderDefaultSenia = esAirbnb ? "Paypal" : "Mica";
-  const holderDefaultResto = esAirbnb ? "Paypal" : "Mica";
+  // seña al Santander = la tiene Santander (la cuenta); "Mica" es plata física
+  const [senaHolder, setSenaHolder] = useState(
+    esAirbnb ? "Paypal" : /santander/i.test(p.deposit_account ?? "") ? "Santander" : "Mica",
+  );
+  const [restoHolder, setRestoHolder] = useState(esAirbnb ? "Paypal" : "Mica");
   const resto = dep && total ? (p.balance_usd ? Number(p.balance_usd) : total - dep) : total;
   const today = new Date().toISOString().slice(0, 10);
 
@@ -161,7 +165,7 @@ export default function PendingCobroRow({ p }: { p: PendingCobro }) {
                   </label>
                   <label className="flex flex-col">
                     La tiene
-                    <HolderSelect name="sena_holder" defaultValue={holderDefaultSenia} inputClass={input} />
+                    <HolderSelect name="sena_holder" value={senaHolder} onChange={setSenaHolder} inputClass={input} />
                   </label>
                   <span className="self-center text-neutral-400">
                     (sale de Alquileres detalle; si fue a Santander se acepta en el banco)
@@ -196,9 +200,10 @@ export default function PendingCobroRow({ p }: { p: PendingCobro }) {
               </label>
               <label className="flex flex-col">
                 Lo tiene
-                <HolderSelect name="holder" defaultValue={holderDefaultResto} inputClass={input} />
+                <HolderSelect name="holder" value={restoHolder} onChange={setRestoHolder} inputClass={input} />
               </label>
-              <PaymentMethodField inputClass={input} defaultValue={esAirbnb ? "Paypal" : ""} required />
+              <PaymentMethodField inputClass={input} defaultValue={esAirbnb ? "Paypal" : ""} required
+                onChange={(m) => { if (m === "Transferencia") setRestoHolder("Santander"); }} />
               <label className="flex grow flex-col">
                 Nota
                 <input type="text" name="notes" placeholder="ej: me dió $300mil, resto transferido…"

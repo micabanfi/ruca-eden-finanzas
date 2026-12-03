@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { addEntrega, cancelEntrega, updateEntrega } from "@/actions/cobros";
 import CurrencyAmount from "@/components/forms/CurrencyAmount";
 import type { Tx } from "@/db/transactions";
-import { HOLDERS } from "@/lib/catalog";
+import { ACCOUNT_HOLDERS, HOLDERS } from "@/lib/catalog";
 
 const input =
   "rounded border border-neutral-300 bg-white px-1.5 py-0.5 text-xs focus:border-green-700 focus:outline-none";
@@ -106,7 +106,7 @@ export default function EntregaPopup({ tx, holder }: { tx: Tx; holder: string })
                   }
                   className={input}
                 >
-                  {HOLDERS.filter((h) => h !== "Paypal").map((h) => (
+                  {HOLDERS.filter((h) => !ACCOUNT_HOLDERS.includes(h)).map((h) => (
                     <option key={h}>{h}</option>
                   ))}
                 </select>

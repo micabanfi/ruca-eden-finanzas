@@ -117,7 +117,7 @@ export async function getCuentaMovimientos(): Promise<CuentaMov[]> {
 
 /** Plata que según los cobros/señas entró al Santander y todavía no está en el
  *  saldo: Mimi la acepta (o la marca "ya estaba") a mano. Fuentes:
- *   - ingresos con método "Alquileres" (menos la parte 'sena', que se acepta
+ *   - ingresos con "Lo tiene: Santander" (o método "Alquileres", viejo) (menos la parte 'sena', que se acepta
  *     desde la reserva para no contarla dos veces)
  *   - señas de reservas con "Cuenta seña" Santander
  *  Sale de la lista cuando hay un cuenta_movimiento activo vinculado o se ignoró.
@@ -148,7 +148,7 @@ export async function getCuentaPendientes(): Promise<CuentaPendiente[]> {
            CASE WHEN t.currency = 'ARS' THEN 0 ELSE COALESCE(t.amount_usd, 0) END AS amount_usd,
            (t.bank_ignored_at IS NOT NULL) AS ignored
     FROM transactions t
-    WHERE t.kind = 'ingreso' AND ${CUENTA_METHOD}
+    WHERE t.kind = 'ingreso' AND (t.holder = 'Santander' OR ${CUENTA_METHOD})
       AND t.part IS DISTINCT FROM 'sena'
       AND COALESCE(t.paid_on, t.date) > (SELECT d FROM cutoff)
       AND NOT EXISTS (SELECT 1 FROM cuenta_movimientos m
