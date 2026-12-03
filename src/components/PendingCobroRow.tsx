@@ -8,7 +8,7 @@ import BlockingSpinner from "@/components/BlockingSpinner";
 import PaymentMethodField from "@/components/forms/PaymentMethodField";
 import type { PendingCobro } from "@/db/transactions";
 import { CURRENCIES, HOLDERS } from "@/lib/catalog";
-import { fmtDate, fmtUSD } from "@/lib/format";
+import { fmtARS, fmtDate, fmtUSD } from "@/lib/format";
 
 function HolderSelect({
   name,
@@ -33,7 +33,9 @@ const input =
   "rounded border border-neutral-300 bg-white px-1.5 py-0.5 text-xs focus:border-green-700 focus:outline-none";
 
 /** Fila gris de reserva con checkin pasado y sin cobrar. "Cobrar" abre el
- * mini-form (seña/resto con quién lo tiene); las acciones secundarias evitan
+ * mini-form: la seña (si hay) viene de Alquileres detalle ya cobrada, y el resto
+ * lleva su fecha de pago, moneda, blue, método y quién lo tiene. El ingreso queda
+ * en la fecha de checkin; las acciones secundarias evitan
  * duplicar cobros que ya estaban cargados. */
 export default function PendingCobroRow({ p }: { p: PendingCobro }) {
   const router = useRouter();
@@ -60,18 +62,15 @@ export default function PendingCobroRow({ p }: { p: PendingCobro }) {
     }
   }
 
-  const dep = p.deposit_usd ? Number(p.deposit_usd) : null;
+  const dep = p.deposit_usd && Number(p.deposit_usd) > 0 ? Number(p.deposit_usd) : null;
   const total = p.total_usd ? Number(p.total_usd) : null;
   // AirBnb: el cobro entra por Paypal y queda ahí hasta retirarlo
   const esAirbnb = p.platform === "AirBnb";
+  // seña a una cuenta (Santander, MP…) = la tiene Mica
   const holderDefaultSenia = esAirbnb ? "Paypal" : "Mica";
-  const holderDefaultResto = esAirbnb ? "Paypal" : "Gustavo";
-  const resto =
-    dep && total
-      ? p.balance_usd
-        ? Number(p.balance_usd)
-        : total - dep
-      : total;
+  const holderDefaultResto = esAirbnb ? "Paypal" : "Mica";
+  const resto = dep && total ? (p.balance_usd ? Number(p.balance_usd) : total - dep) : total;
+  const today = new Date().toISOString().slice(0, 10);
 
   function run(action: () => Promise<{ ok: boolean; error?: string }>) {
     setError(null);
@@ -145,9 +144,34 @@ export default function PendingCobroRow({ p }: { p: PendingCobro }) {
             >
               <input type="hidden" name="reservation_id" value={p.id} />
               <input type="hidden" name="currency" value={currency} />
+              {dep && (
+                <div className="flex w-full flex-wrap items-end gap-2 rounded bg-white/70 px-2 py-1">
+                  <span className="self-center font-medium text-green-900"
+                    title={p.deposit_method ?? undefined}>
+                    ✓ Seña ya cobrada
+                    {p.deposit_account && <span className="font-normal text-neutral-500"> · {p.deposit_account}</span>}
+                    {p.deposit_currency === "ARS" && p.deposit_ars && (
+                      <span className="font-normal text-neutral-500"> · {fmtARS(p.deposit_ars, 0)}</span>
+                    )}
+                  </span>
+                  <label className="flex flex-col">
+                    Seña (USD)
+                    <input type="number" name="sena_usd" step="0.01" min="0" defaultValue={dep}
+                      className={`${input} w-20 text-right`} />
+                  </label>
+                  <label className="flex flex-col">
+                    La tiene
+                    <HolderSelect name="sena_holder" defaultValue={holderDefaultSenia} inputClass={input} />
+                  </label>
+                  <span className="self-center text-neutral-400">
+                    (sale de Alquileres detalle; si fue a Santander se acepta en el banco)
+                  </span>
+                </div>
+              )}
+              <span className="self-center font-medium text-green-900">{dep ? "Resto:" : "Cobro:"}</span>
               <label className="flex flex-col">
-                Fecha
-                <input type="date" name="date" required defaultValue={p.checkin} className={input} />
+                Fecha de pago
+                <input type="date" name="paid_on" required defaultValue={today} className={input} />
               </label>
               <label className="flex flex-col">
                 Moneda
@@ -165,40 +189,15 @@ export default function PendingCobroRow({ p }: { p: PendingCobro }) {
                     className={`${input} w-24 text-right`} />
                 </label>
               )}
-              {dep ? (
-                <>
-                  <label className="flex flex-col">
-                    Seña ({cur})
-                    <input key={`a1-${currency}`} type="number" name="amount_1" step="0.01" min="0"
-                      defaultValue={currency === "ARS" ? "" : dep} className={`${input} w-24 text-right`} />
-                  </label>
-                  <label className="flex flex-col">
-                    La tiene
-                    <HolderSelect name="holder_1" defaultValue={holderDefaultSenia} inputClass={input} />
-                  </label>
-                  <label className="flex flex-col">
-                    Resto ({cur})
-                    <input key={`a2-${currency}`} type="number" name="amount_2" step="0.01" min="0"
-                      defaultValue={currency === "ARS" ? "" : resto ?? ""} className={`${input} w-24 text-right`} />
-                  </label>
-                  <label className="flex flex-col">
-                    Lo tiene
-                    <HolderSelect name="holder_2" defaultValue={holderDefaultResto} inputClass={input} />
-                  </label>
-                </>
-              ) : (
-                <>
-                  <label className="flex flex-col">
-                    Monto ({cur})
-                    <input key={`a1-${currency}`} type="number" name="amount_1" step="0.01" min="0"
-                      defaultValue={currency === "ARS" ? "" : total ?? ""} className={`${input} w-24 text-right`} />
-                  </label>
-                  <label className="flex flex-col">
-                    Lo tiene
-                    <HolderSelect name="holder_1" defaultValue={holderDefaultSenia} inputClass={input} />
-                  </label>
-                </>
-              )}
+              <label className="flex flex-col">
+                {dep ? "Resto" : "Monto"} ({cur})
+                <input key={`a-${currency}`} type="number" name="amount" step="0.01" min="0"
+                  defaultValue={currency === "ARS" ? "" : resto ?? ""} className={`${input} w-28 text-right`} />
+              </label>
+              <label className="flex flex-col">
+                Lo tiene
+                <HolderSelect name="holder" defaultValue={holderDefaultResto} inputClass={input} />
+              </label>
               <PaymentMethodField inputClass={input} defaultValue={esAirbnb ? "Paypal" : ""} required />
               <label className="flex grow flex-col">
                 Nota

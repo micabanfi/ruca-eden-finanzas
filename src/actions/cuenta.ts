@@ -114,3 +114,48 @@ export async function restaurarMovimiento(id: string): Promise<ActionResult> {
   revalidate();
   return { ok: true };
 }
+
+/** Aceptar un movimiento pendiente (cobro o seña que entró a la cuenta): crea el
+ *  cuenta_movimiento vinculado, con fecha y montos que Mimi puede corregir.
+ *  Reversible: cancelar ese movimiento lo devuelve a "para aceptar". */
+export async function aceptarPendiente(formData: FormData): Promise<ActionResult> {
+  const source = String(formData.get("source") ?? "");
+  const id = String(formData.get("id") ?? "");
+  const date = String(formData.get("date") ?? "");
+  const ars = Number(formData.get("amount_ars") ?? 0) || 0;
+  const usd = Number(formData.get("amount_usd") ?? 0) || 0;
+  const description = String(formData.get("description") ?? "").trim();
+  if (source !== "tx" && source !== "sena") return { ok: false, error: "Origen inválido" };
+  if (!id) return { ok: false, error: "Falta el id" };
+  if (!date) return { ok: false, error: "Falta la fecha" };
+  if (ars <= 0 && usd <= 0) return { ok: false, error: "Monto inválido" };
+  const res = await writeAction(
+    (db) => db`
+      INSERT INTO cuenta_movimientos
+        (date, account, kind, delta_ars, delta_usd, description, transaction_id, reservation_id)
+      VALUES (${date}, 'Santander', 'ingreso', ${ars}, ${usd}, ${description || null},
+              ${source === "tx" ? id : null}, ${source === "sena" ? id : null})`,
+  );
+  if (!res.ok) return res;
+  revalidate();
+  return { ok: true };
+}
+
+/** "Ya estaba" / no va al banco: lo saca de la lista sin sumar. Reversible. */
+export async function ignorarPendiente(
+  source: "tx" | "sena",
+  id: string,
+  ignore: boolean,
+): Promise<ActionResult> {
+  if (!id) return { ok: false, error: "Falta el id" };
+  const res = await writeAction((db) =>
+    source === "tx"
+      ? db`UPDATE transactions SET bank_ignored_at = CASE WHEN ${ignore} THEN now() END
+           WHERE id = ${id}`
+      : db`UPDATE reservations SET deposit_bank_ignored_at = CASE WHEN ${ignore} THEN now() END
+           WHERE id = ${id}`,
+  );
+  if (!res.ok) return res;
+  revalidate();
+  return { ok: true };
+}

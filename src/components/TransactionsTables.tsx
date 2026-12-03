@@ -1,9 +1,9 @@
 import EditableTxCell from "@/components/EditableTxCell";
-import EntregaPopup from "@/components/EntregaPopup";
+import IncomeGroupRows from "@/components/IncomeGroupRows";
 import NotePopup from "@/components/NotePopup";
 import PendingCobroRow from "@/components/PendingCobroRow";
 import type { PendingCobro, Tx } from "@/db/transactions";
-import { HOLDERS, PAYMENT_METHODS } from "@/lib/catalog";
+import { PAYMENT_METHODS } from "@/lib/catalog";
 import { fmtARS, fmtDate, fmtUSD } from "@/lib/format";
 
 const th =
@@ -14,92 +14,9 @@ function sum(txs: Tx[], field: "amount_usd" | "amount_ars"): number {
   return txs.reduce((acc, t) => acc + (t[field] ? Number(t[field]) : 0), 0);
 }
 
-// holder efectivo: campo nuevo, o inferido del método de pago histórico
-// ("gus…" → Gustavo; paypal/airbnb → Paypal, los payouts de Airbnb caen ahí)
-function holderOf(t: Tx): string | null {
-  if (t.holder) return t.holder;
-  const pm = t.payment_method?.toLowerCase() ?? "";
-  if (pm.startsWith("gus")) return "Gustavo";
-  if (pm.includes("paypal") || pm.includes("airbnb")) return "Paypal";
-  return null;
-}
-
-/** Celda "Metodo Pago" de un ingreso, editable por doble-click. Si lo tiene una
- *  persona (no Mica), muestra un "+" para registrar que se entregó a Mica; una vez
- *  registrada, la celda pasa a "<método> → Mica" y el "+" reabre el popup. */
-function MetodoPagoCell({ t }: { t: Tx }) {
-  const holder = holderOf(t);
-  const person = holder && holder !== "Mica" ? holder : null;
-  const label = t.payment_method ?? holder ?? "";
-  return (
-    <EditableTxCell
-      id={t.id}
-      field="payment_method"
-      type="select"
-      options={PAYMENT_METHODS}
-      raw={t.payment_method ?? ""}
-      className={`${td} whitespace-nowrap`}
-      after={person ? <EntregaPopup tx={t} holder={person} /> : undefined}
-    >
-      {t.entrega_id ? (
-        <span title="Se entregó a Mica" className="text-amber-900">
-          {label} → Mica
-        </span>
-      ) : (
-        <span>{label}</span>
-      )}
-    </EditableTxCell>
-  );
-}
-
 type Item =
   | { kind: "group"; date: string; txs: Tx[] }
   | { kind: "pending"; date: string; p: PendingCobro };
-
-/** Filas de un cobro (seña + resto comparten Fecha/Nombre). Todas las celdas son
- *  editables por doble-click (fecha, nombre, precio USD, quién lo tiene, método).
- *  Si la reserva fue cancelada y se cobró igual, va resaltado en rojo con badge. */
-function IncomeGroupRows({ txs }: { txs: Tx[] }) {
-  const cancelado = txs.some((t) => t.from_cancelled);
-  return txs.map((t, i) => (
-    <tr
-      key={t.id}
-      className={`group ${cancelado ? "bg-red-50 hover:bg-red-100" : "odd:bg-neutral-50 hover:bg-amber-50"}`}
-    >
-      {i === 0 && (
-        <>
-          <EditableTxCell id={t.id} field="date" type="date" raw={t.date}
-            rowSpan={txs.length} className={`${td} whitespace-nowrap`}>
-            {fmtDate(t.date)}
-          </EditableTxCell>
-          <EditableTxCell id={t.id} field="description" raw={t.description ?? ""}
-            rowSpan={txs.length} className={`${td} max-w-48 font-medium`}
-            after={<NotePopup kind="tx" id={t.id} notes={t.notes} label={t.description} />}>
-            {/* truncar el nombre en un span (no en la celda) para no recortar el 📝 */}
-            <span className="inline-block max-w-36 truncate align-bottom">{t.description}</span>
-            {cancelado && (
-              <span
-                className="ml-1 rounded bg-red-200 px-1.5 py-0.5 text-[10px] font-semibold text-red-900"
-                title="La reserva se canceló pero igual se cobró (seña/penalidad por cancelar tarde)"
-              >
-                🚫 canceló · se cobró
-              </span>
-            )}
-          </EditableTxCell>
-        </>
-      )}
-      <EditableTxCell id={t.id} field="amount_usd" type="number" raw={t.amount_usd ?? ""}
-        className={`${td} text-right tabular-nums`}>
-        {fmtUSD(t.amount_usd)}
-      </EditableTxCell>
-      <EditableTxCell id={t.id} field="holder" type="select" options={HOLDERS}
-        raw={holderOf(t) ?? ""} className={`${td} whitespace-nowrap`}>
-        {holderOf(t)}
-      </EditableTxCell>
-      <MetodoPagoCell t={t} />
-    </tr>
-  ));
-}
 
 export default function TransactionsTables({
   txs,
@@ -113,7 +30,7 @@ export default function TransactionsTables({
   const ingresos = txs.filter((t) => t.kind === "ingreso");
   const egresos = txs.filter((t) => t.kind === "egreso");
 
-  // agrupar cobros de la misma reserva (seña + resto) para combinar celdas
+  // agrupar cobros de la misma reserva (seña + resto): una sola fila por reserva
   const byRes = new Map<string, Tx[]>();
   const items: Item[] = [];
   for (const t of ingresos) {

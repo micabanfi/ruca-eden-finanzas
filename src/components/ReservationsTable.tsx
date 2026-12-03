@@ -442,6 +442,7 @@ export default function ReservationsTable({
                   {r.payment_method}
                 </EditableCell>
                 <td className={td}>
+                  <CobroMismatch r={r} />
                   {resAlerts.map((a, i) => (
                     <span
                       key={i}
@@ -468,5 +469,24 @@ export default function ReservationsTable({
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Aviso cuando lo cobrado (Ingresos Inquilinos) no da el total. Por grupo: mismo
+ *  huésped + mismo checkout (varias casas pagadas juntas). La diferencia se acepta
+ *  desde Ingresos ("está bien"), que la guarda en discount_usd. */
+function CobroMismatch({ r }: { r: Reservation }) {
+  if (r.cancelled_at || r.cobrado_usd == null) return null;
+  const total = Number(r.grp_total_usd);
+  if (!(total > 0)) return null;
+  const cobrado = Number(r.cobrado_usd);
+  const desc = Number(r.grp_discount_usd ?? 0);
+  if (Math.abs(total - desc - cobrado) <= Math.max(5, total * 0.02)) return null;
+  const n = r.grp_n ?? 1;
+  return (
+    <span className="mr-1 rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-semibold text-amber-950"
+      title="Lo cargado en Ingresos Inquilinos no da el total. Si está bien (descuento, extra, devolución), marcalo 'está bien' en Ingresos.">
+      ⚠{n > 1 ? ` (${n} cabañas)` : ""} cobrado {fmtUSD(cobrado)} de {fmtUSD(total - desc)}
+    </span>
   );
 }

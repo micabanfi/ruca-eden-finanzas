@@ -21,6 +21,12 @@ export interface Reservation {
   who_has_money: string | null;
   notes: string | null;
   cancelled_at: string | null;
+  /** aviso "no cierra", por grupo (mismo huésped + mismo checkout, ver db/transactions) */
+  cobrado_usd: string | null;
+  discount_usd: string | null;
+  grp_total_usd: string | null;
+  grp_discount_usd: string | null;
+  grp_n: number | null;
 }
 
 export interface BookingAlert {
@@ -37,8 +43,20 @@ export async function getReservations(): Promise<Reservation[]> {
            guest_name, phone, cabin, platform, nights, price_per_night,
            total_usd, deposit_usd, deposit_ars, deposit_account, deposit_currency,
            balance_usd, payment_method, collected,
-           who_has_money, notes, to_char(cancelled_at,'YYYY-MM-DD') AS cancelled_at
+           who_has_money, notes, to_char(cancelled_at,'YYYY-MM-DD') AS cancelled_at,
+           g.cobrado AS cobrado_usd, discount_usd,
+           g.total AS grp_total_usd, g.discount AS grp_discount_usd, g.n AS grp_n
     FROM reservations
+    LEFT JOIN LATERAL (
+      SELECT SUM(r2.total_usd) AS total, SUM(COALESCE(r2.discount_usd, 0)) AS discount,
+             COUNT(*)::int AS n,
+             (SELECT SUM(t.amount_usd) FROM transactions t
+              WHERE t.kind = 'ingreso' AND t.reservation_id = ANY(array_agg(r2.id))) AS cobrado
+      FROM reservations r2
+      WHERE r2.cancelled_at IS NULL
+        AND lower(btrim(r2.guest_name)) = lower(btrim(reservations.guest_name))
+        AND r2.checkout = reservations.checkout
+    ) g ON true
     ORDER BY checkin, id`;
 }
 
@@ -56,7 +74,9 @@ export async function getCurrentReservations(): Promise<Reservation[]> {
            guest_name, phone, cabin, platform, nights, price_per_night,
            total_usd, deposit_usd, deposit_ars, deposit_account, deposit_currency,
            balance_usd, payment_method, collected,
-           who_has_money, notes, to_char(cancelled_at,'YYYY-MM-DD') AS cancelled_at
+           who_has_money, notes, to_char(cancelled_at,'YYYY-MM-DD') AS cancelled_at,
+           NULL::numeric AS cobrado_usd, discount_usd,
+           NULL::numeric AS grp_total_usd, NULL::numeric AS grp_discount_usd, NULL::int AS grp_n
     FROM reservations
     WHERE cancelled_at IS NULL
       AND checkout >= (now() AT TIME ZONE 'UTC')::date

@@ -110,6 +110,19 @@ serverless, así que:
 - "Ruca" y "Ruca Chico" son **la misma casa física** (cuenta para solapamientos).
 - `holder` = quién tiene físicamente la plata (Mica/Gustavo/Carlos/Paypal…).
   Los payouts de Airbnb caen en la cuenta **Paypal**.
+- **Cobros (2026-12-03):** una fila por reserva en Ingresos Inquilinos, en la
+  fecha de checkin (seña y resto son 2 `transactions` con `part` 'sena'/'resto',
+  se ven combinadas y se abren con ▸). `paid_on` = cuándo entró la plata. Aviso
+  "⚠ cobrado X de Y" si no da el total; "está bien" guarda la diferencia en
+  `reservations.discount_usd` (descuentos acordados, ej. Peroti −30).
+  Comisiones de terceros: sólo en notas, nunca egreso/ingreso.
+- **Banco Santander:** los cobros con método "Alquileres" y las señas con cuenta
+  Santander NO suman solos: van a "Movimientos para aceptar"; aceptar crea un
+  `cuenta_movimientos` con `transaction_id`/`reservation_id`; "Ya estaba / no va"
+  setea `bank_ignored_at`/`deposit_bank_ignored_at` (reversible). Los egresos
+  "Alquileres" siguen restando solos (Mimi no quiere aceptarlos).
+- **Entregas** tienen destino `to_holder` (NULL = Mica). Por defecto la plata
+  termina en Carlos; "Lo tiene" muestra "Mica → Carlos ✓ fecha".
 - Feature reciente: **cancelar con cobro** — si una reserva se cancela tarde y se
   cobró seña/penalidad, `cancelReservation` crea un ingreso vinculado; en
   Ingresos/Egresos se resalta en rojo detectando `reservations.cancelled_at`

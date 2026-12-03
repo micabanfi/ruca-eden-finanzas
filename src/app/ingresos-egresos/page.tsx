@@ -4,7 +4,12 @@ import SantanderBox from "@/components/SantanderBox";
 import TransactionsTables from "@/components/TransactionsTables";
 import ExpenseForm from "@/components/forms/ExpenseForm";
 import IncomeForm from "@/components/forms/IncomeForm";
-import { getCuentaMovimientos, getCuentaSaldo, getSaldoInicial } from "@/db/cuenta";
+import {
+  getCuentaMovimientos,
+  getCuentaPendientes,
+  getCuentaSaldo,
+  getSaldoInicial,
+} from "@/db/cuenta";
 import {
   getCategories,
   getEntregas,
@@ -36,9 +41,10 @@ export default async function IngresosEgresosPage({
     ]);
   const current = new Date().getFullYear();
   const year = Number(params.year) || (years.includes(current) ? current : years.at(-1)!);
-  const [txs, pendientes] = await Promise.all([
+  const [txs, pendientes, bancoPendientes] = await Promise.all([
     readWithRetry(() => getTransactionsByYear(year)),
     readWithRetry(() => getPendingCobros(year)),
+    readWithRetry(() => getCuentaPendientes()),
   ]);
 
   return (
@@ -60,7 +66,8 @@ export default async function IngresosEgresosPage({
       </div>
       <div className="grid grid-cols-1 items-start gap-2 md:grid-cols-2">
         <HoldersBox balances={balances} entregas={entregas} />
-        <SantanderBox saldo={cuentaSaldo} movimientos={cuentaMovs} saldoInicial={saldoInicial} />
+        <SantanderBox saldo={cuentaSaldo} movimientos={cuentaMovs} saldoInicial={saldoInicial}
+          pendientes={bancoPendientes} />
       </div>
       <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
         <IncomeForm />

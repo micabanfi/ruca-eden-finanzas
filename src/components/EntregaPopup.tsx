@@ -10,8 +10,9 @@ import { HOLDERS } from "@/lib/catalog";
 const input =
   "rounded border border-neutral-300 bg-white px-1.5 py-0.5 text-xs focus:border-green-700 focus:outline-none";
 
-/** "+" al lado de un cobro: registra la entrega de esa plata a Mica (atada al
- *  cobro). Si ya está registrada, reabre el popup para ver/editar o deshacer.
+/** "+" al lado de un cobro: registra a quién se le pasó esa plata (atada al
+ *  cobro). Por defecto termina en Carlos (Mimi 2026-12-03: "casi siempre el final
+ *  es Carlos"); si la tiene Carlos, por defecto se la da a Mica. Si ya está registrada, reabre el popup para ver/editar o deshacer.
  *  La fecha/monto/moneda vienen precargados del cobro. */
 export default function EntregaPopup({ tx, holder }: { tx: Tx; holder: string }) {
   const router = useRouter();
@@ -45,7 +46,7 @@ export default function EntregaPopup({ tx, holder }: { tx: Tx; holder: string })
       <button
         type="button"
         onClick={() => setOpen(true)}
-        title={entregado ? "Ver/editar la entrega" : "Registrar que se entregó a Mica"}
+        title={entregado ? "Ver/editar la entrega" : "Registrar a quién se le pasó la plata"}
         className="ml-1 rounded px-1 font-semibold text-amber-700 hover:bg-amber-100"
       >
         +
@@ -92,6 +93,20 @@ export default function EntregaPopup({ tx, holder }: { tx: Tx; holder: string })
                   className={input}
                 >
                   {[...new Set([holder, ...HOLDERS])].map((h) => (
+                    <option key={h}>{h}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col">
+                A quién
+                <select
+                  name="to_holder"
+                  defaultValue={
+                    entregado ? tx.entrega_to_holder ?? "Mica" : holder === "Carlos" ? "Mica" : "Carlos"
+                  }
+                  className={input}
+                >
+                  {HOLDERS.filter((h) => h !== "Paypal").map((h) => (
                     <option key={h}>{h}</option>
                   ))}
                 </select>

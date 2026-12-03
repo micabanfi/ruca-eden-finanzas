@@ -3,13 +3,15 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
+  aceptarPendiente,
   addMovimiento,
   cancelarMovimiento,
+  ignorarPendiente,
   registrarFx,
   restaurarMovimiento,
   setSaldoInicial,
 } from "@/actions/cuenta";
-import type { CuentaMov, CuentaSaldo, SaldoInicial } from "@/db/cuenta";
+import type { CuentaMov, CuentaPendiente, CuentaSaldo, SaldoInicial } from "@/db/cuenta";
 import { fmtARS, fmtDate, fmtUSD } from "@/lib/format";
 
 // Cuántos movimientos mostrar de entrada en el popup (el resto con "ver más").
@@ -23,18 +25,21 @@ const today = () => new Date().toISOString().slice(0, 10);
 type Panel = "fx" | "manual" | "apertura" | null;
 
 /** Cuenta Banco Santander DÉBITO (bi-moneda). Saldo en pesos y USD + popup de
- *  movimientos ordenados por fecha. Se alimenta de señas con cuenta Santander,
- *  egresos con método "Alquileres", compra-venta de USD (libre) y un saldo
+ *  movimientos ordenados por fecha. Se alimenta de egresos con método
+ *  "Alquileres" (restan solos), cobros/señas que Mimi ACEPTA a mano (ver
+ *  "Movimientos para aceptar"), compra-venta de USD (libre) y un saldo
  *  inicial editable. Los gastos con la tarjeta de crédito ("Santander TC") NO
  *  entran: se descuentan al pagar el resumen, como "Mov. manual". */
 export default function SantanderBox({
   saldo,
   movimientos,
   saldoInicial,
+  pendientes = [],
 }: {
   saldo: CuentaSaldo;
   movimientos: CuentaMov[];
   saldoInicial: SaldoInicial;
+  pendientes?: CuentaPendiente[];
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
@@ -99,6 +104,8 @@ export default function SantanderBox({
           Saldo inicial
         </button>
       </div>
+
+      <PendientesBanco pendientes={pendientes} pending={pending} run={run} />
 
       {/* Compra/venta USD (libre, sin dólar blue) */}
       {panel === "fx" && (
@@ -315,5 +322,85 @@ function MovRow({
         )}
       </td>
     </tr>
+  );
+}
+
+/** Cobros y señas que entraron a la cuenta según lo cargado, pero que NO suman
+ *  al saldo hasta que Mimi los acepta (regla 2026-12-03). "Ya estaba" lo saca
+ *  sin sumar (cuando ya lo cargó a mano); ambos son reversibles. */
+function PendientesBanco({
+  pendientes,
+  pending,
+  run,
+}: {
+  pendientes: CuentaPendiente[];
+  pending: boolean;
+  run: (action: () => Promise<{ ok: boolean; error?: string }>) => void;
+}) {
+  const activos = pendientes.filter((p) => !p.ignored);
+  const ignorados = pendientes.filter((p) => p.ignored);
+  if (pendientes.length === 0) return null;
+  return (
+    <div className="mt-2 space-y-1">
+      {activos.length > 0 && (
+        <div className="rounded border border-amber-300 bg-amber-50 p-2">
+          <div className="mb-1 font-semibold text-amber-900">
+            ⚠ Movimientos para aceptar ({activos.length}) — no suman al saldo hasta que los aceptes
+          </div>
+          {activos.map((p) => (
+            <form
+              key={`${p.source}${p.id}`}
+              action={(fd) => run(() => aceptarPendiente(fd))}
+              className="flex flex-wrap items-end gap-2 border-t border-amber-200 py-1 first:border-t-0"
+            >
+              <input type="hidden" name="source" value={p.source} />
+              <input type="hidden" name="id" value={p.id} />
+              <input type="hidden" name="description" value={p.concepto} />
+              <span className="min-w-40 grow self-center font-medium text-amber-950">{p.concepto}</span>
+              <label className="flex flex-col">
+                Fecha
+                <input type="date" name="date" required defaultValue={p.date} className={input} />
+              </label>
+              <label className="flex flex-col">
+                Pesos
+                <input type="number" name="amount_ars" step="0.01" min="0"
+                  defaultValue={Number(p.amount_ars) || ""} className={`${input} w-28 text-right`} />
+              </label>
+              <label className="flex flex-col">
+                USD
+                <input type="number" name="amount_usd" step="0.01" min="0"
+                  defaultValue={Number(p.amount_usd) || ""} className={`${input} w-20 text-right`} />
+              </label>
+              <button type="submit" disabled={pending}
+                className="rounded bg-green-700 px-2 py-0.5 font-medium text-white hover:bg-green-800 disabled:opacity-50">
+                Aceptar movimiento
+              </button>
+              <button type="button" disabled={pending}
+                onClick={() => run(() => ignorarPendiente(p.source, p.id, true))}
+                title="No sumar: ya estaba cargado a mano o no entró al banco (reversible)"
+                className="rounded px-2 py-0.5 text-neutral-500 hover:bg-neutral-200 disabled:opacity-50">
+                Ya estaba / no va
+              </button>
+            </form>
+          ))}
+        </div>
+      )}
+      {ignorados.length > 0 && (
+        <details className="text-neutral-500">
+          <summary className="cursor-pointer">No sumados al banco ({ignorados.length})</summary>
+          <ul className="mt-1 space-y-0.5">
+            {ignorados.map((p) => (
+              <li key={`i${p.source}${p.id}`} className="flex items-center gap-2">
+                <span>{fmtDate(p.date)} · {p.concepto} · {Number(p.amount_ars) ? fmtARS(p.amount_ars, 2) : fmtUSD(p.amount_usd)}</span>
+                <button type="button" disabled={pending}
+                  onClick={() => run(() => ignorarPendiente(p.source, p.id, false))}
+                  title="Volver a 'para aceptar'"
+                  className="rounded px-1.5 text-neutral-400 hover:bg-green-100 hover:text-green-700 disabled:opacity-50">↩</button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
   );
 }

@@ -8,6 +8,9 @@ import type { Entrega, HolderBalance } from "@/db/transactions";
 import { HOLDERS } from "@/lib/catalog";
 import { fmtARS, fmtDate, fmtUSD } from "@/lib/format";
 
+// a quién se le pasa la plata por defecto: casi siempre termina en Carlos (Mimi 2026-12-03)
+const DEFAULT_TO = "Carlos";
+
 const input =
   "rounded border border-neutral-300 bg-white px-1.5 py-0.5 text-xs focus:border-green-700 focus:outline-none";
 
@@ -79,6 +82,14 @@ export default function HoldersBox({
             Quién entrega
             <select name="holder" defaultValue={balances[0]?.holder ?? "Gustavo"} className={input}>
               {[...new Set([...balances.map((b) => b.holder), ...HOLDERS])].map((h) => (
+                <option key={h}>{h}</option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col">
+            A quién
+            <select name="to_holder" defaultValue={DEFAULT_TO} className={input}>
+              {HOLDERS.filter((h) => h !== "Paypal").map((h) => (
                 <option key={h}>{h}</option>
               ))}
             </select>
@@ -162,6 +173,14 @@ function EntregaHistRow({ e }: { e: Entrega }) {
               ))}
             </select>
           </label>
+          <label className="flex flex-col">
+            A quién
+            <select name="to_holder" defaultValue={e.to_holder ?? "Mica"} className={input}>
+              {HOLDERS.filter((h) => h !== "Paypal").map((h) => (
+                <option key={h}>{h}</option>
+              ))}
+            </select>
+          </label>
           <CurrencyAmount
             inputClass={input}
             label="Monto"
@@ -190,7 +209,7 @@ function EntregaHistRow({ e }: { e: Entrega }) {
 
   return (
     <li className={`tabular-nums ${e.cancelled ? "text-neutral-400 line-through" : ""}`}>
-      {fmtDate(e.date)} · {e.holder} entregó{" "}
+      {fmtDate(e.date)} · {e.holder} → {e.to_holder ?? "Mica"}{" "}
       {e.currency === "ARS" ? fmtARS(e.amount_ars, 0) : fmtUSD(e.amount_usd)}
       {e.notes && <span className="italic no-underline"> — {e.notes}</span>}
       {e.cancelled ? (

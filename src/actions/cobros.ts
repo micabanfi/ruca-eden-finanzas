@@ -10,49 +10,74 @@ function revalidate() {
   revalidatePath("/resumen");
 }
 
-/** Cobrar una reserva: crea 1-2 ingresos (seña/resto, cada uno con su holder)
- * vinculados a la reserva y la marca cobrada. */
+/** Método de pago del ingreso de la seña a partir de "Cuenta seña" de la reserva.
+ *  Santander = cuenta débito = método "Alquileres" (ver catalog.ts). */
+function senaMethod(account: string | null): string | null {
+  if (!account) return null;
+  return /santander|alquileres/i.test(account) ? "Alquileres" : account;
+}
+
+/** Cobrar una reserva. La fecha del ingreso es SIEMPRE el checkin (así se ve en
+ *  Ingresos Inquilinos); cuándo entró la plata va en `paid_on`.
+ *  - Si la reserva tiene seña (Alquileres detalle), se crea su ingreso ('sena')
+ *    con los datos de la seña, y otro con el resto ('resto') con su propia
+ *    moneda, blue, método, quién lo tiene y fecha de pago.
+ *  - Sin seña: un solo ingreso. */
 export async function cobrarReserva(formData: FormData): Promise<ActionResult> {
   const reservationId = String(formData.get("reservation_id") ?? "");
-  const date = String(formData.get("date") ?? "");
   const notes = String(formData.get("notes") ?? "").trim();
   const paymentMethod = String(formData.get("payment_method") ?? "").trim();
-  // Una sola moneda por cobro (las líneas seña/resto la comparten).
+  const paidOn = String(formData.get("paid_on") ?? "").trim();
   const currency = String(formData.get("currency") ?? "USD").trim() === "ARS" ? "ARS" : "USD";
   const blueRate = Number(formData.get("blue_rate"));
+  const amount = Number(formData.get("amount"));
+  const holder = String(formData.get("holder") ?? "").trim() || null;
+  const senaUsd = Number(formData.get("sena_usd"));
+  const senaHolder = String(formData.get("sena_holder") ?? "").trim() || null;
   if (!reservationId) return { ok: false, error: "Falta la reserva" };
-  if (!date) return { ok: false, error: "Falta la fecha" };
+  if (!paidOn) return { ok: false, error: "Falta la fecha de pago" };
   if (currency === "ARS" && (!Number.isFinite(blueRate) || blueRate <= 0))
     return { ok: false, error: "Falta el valor del dólar blue" };
+  const hasSena = Number.isFinite(senaUsd) && senaUsd > 0;
+  const hasResto = Number.isFinite(amount) && amount > 0;
+  if (!hasSena && !hasResto) return { ok: false, error: "Falta el monto" };
 
-  const lines: { amount: number; holder: string | null }[] = [];
-  for (const i of [1, 2]) {
-    const amount = Number(formData.get(`amount_${i}`));
-    const holder = String(formData.get(`holder_${i}`) ?? "").trim();
-    if (Number.isFinite(amount) && amount > 0) lines.push({ amount, holder: holder || null });
-  }
-  if (lines.length === 0) return { ok: false, error: "Falta el monto" };
-
-  // la lectura va adentro de la conexión de escritura (ver withWriteConn)
   const res = await writeAction(async (db) => {
-    const [r] = await db<{ guest_name: string | null; cabin: string | null }[]>`
-      SELECT guest_name, cabin FROM reservations WHERE id = ${reservationId}`;
+    const [r] = await db<{
+      guest_name: string | null; cabin: string | null; checkin: string;
+      deposit_ars: string | null; deposit_currency: string | null; deposit_account: string | null;
+    }[]>`
+      SELECT guest_name, cabin, to_char(checkin,'YYYY-MM-DD') AS checkin,
+             deposit_ars, deposit_currency, deposit_account
+      FROM reservations WHERE id = ${reservationId}`;
     if (!r) throw new Error("Reserva no encontrada");
     await db.begin(async (tx) => {
-      for (const [idx, line] of lines.entries()) {
-        // En pesos: el monto cargado es ARS y el USD-equiv se calcula con el blue.
-        const amountUsd = currency === "ARS" ? line.amount / blueRate : line.amount;
-        const amountArs = currency === "ARS" ? line.amount : null;
+      if (hasSena) {
+        const senaArs = r.deposit_currency === "ARS" && r.deposit_ars ? Number(r.deposit_ars) : null;
+        const method = senaMethod(r.deposit_account);
         await tx`
           INSERT INTO transactions
             (kind, date, description, amount_usd, amount_ars, blue_rate, currency,
              holder, notes, cabin, payment_method_raw, payment_method,
-             reservation_id, source_sheet)
-          VALUES ('ingreso', ${date}, ${r.guest_name}, ${amountUsd}, ${amountArs},
-                  ${currency === "ARS" ? blueRate : null}, ${currency}, ${line.holder},
-                  ${idx === 0 && notes ? notes : null}, ${r.cabin},
+             reservation_id, source_sheet, part)
+          VALUES ('ingreso', ${r.checkin}, ${r.guest_name}, ${senaUsd}, ${senaArs},
+                  ${senaArs ? senaArs / senaUsd : null}, 'USD', ${senaHolder},
+                  ${"Seña"}, ${r.cabin}, ${method}, ${method},
+                  ${reservationId}, 'app', 'sena')`;
+      }
+      if (hasResto) {
+        const amountUsd = currency === "ARS" ? amount / blueRate : amount;
+        const amountArs = currency === "ARS" ? amount : null;
+        await tx`
+          INSERT INTO transactions
+            (kind, date, description, amount_usd, amount_ars, blue_rate, currency,
+             holder, notes, cabin, payment_method_raw, payment_method,
+             reservation_id, source_sheet, part, paid_on)
+          VALUES ('ingreso', ${r.checkin}, ${r.guest_name}, ${amountUsd}, ${amountArs},
+                  ${currency === "ARS" ? blueRate : null}, ${currency}, ${holder},
+                  ${notes || null}, ${r.cabin},
                   ${paymentMethod || null}, ${paymentMethod || null},
-                  ${reservationId}, 'app')`;
+                  ${reservationId}, 'app', ${hasSena ? "resto" : null}, ${paidOn})`;
       }
       await tx`UPDATE reservations SET collected = 1 WHERE id = ${reservationId}`;
       await tx`INSERT INTO res_cobradas (reservation_id) VALUES (${reservationId})
@@ -61,6 +86,24 @@ export async function cobrarReserva(formData: FormData): Promise<ActionResult> {
   });
   if (!res.ok) return res;
   revalidate();
+  revalidatePath("/alquileres");
+  return { ok: true };
+}
+
+/** "Está bien": acepta la diferencia entre lo cobrado y el total de la reserva
+ *  (descuento acordado, redondeo del blue…). Con 0/vacío vuelve a avisar. */
+export async function setDiferenciaReserva(
+  reservationId: string,
+  discountUsd: number | null,
+): Promise<ActionResult> {
+  if (!reservationId) return { ok: false, error: "Falta la reserva" };
+  const res = await writeAction(
+    (db) => db`UPDATE reservations SET discount_usd = ${discountUsd || null}
+               WHERE id = ${reservationId}`,
+  );
+  if (!res.ok) return res;
+  revalidate();
+  revalidatePath("/alquileres");
   return { ok: true };
 }
 
@@ -119,6 +162,12 @@ export async function marcarInvitada(reservationId: string): Promise<ActionResul
   return { ok: true };
 }
 
+/** "A quién" de una entrega. Mica se guarda como NULL (igual que las históricas). */
+function parseToHolder(formData: FormData): string | null {
+  const v = String(formData.get("to_holder") ?? "").trim();
+  return v && v !== "Mica" ? v : null;
+}
+
 /** Parsea moneda + monto de una entrega. En pesos usa amount_ars (+ blue
  *  opcional para el USD-equiv); en USD usa amount_usd. */
 function parseEntregaAmounts(formData: FormData):
@@ -139,23 +188,27 @@ function parseEntregaAmounts(formData: FormData):
   return { ok: true, currency, amountUsd, amountArs: null };
 }
 
-/** Registrar que un holder entregó plata (baja su contador). Puede ir atada a un
+/** Registrar que un holder entregó plata a otro (baja su contador y, si quien
+ *  recibe no es Mica, sube el de quien recibe; casi siempre termina en Carlos). Puede ir atada a un
  *  cobro puntual (transaction_id) o ser una entrega suelta. Moneda USD o pesos. */
 export async function addEntrega(formData: FormData): Promise<ActionResult> {
   const date = String(formData.get("date") ?? "");
   const holder = String(formData.get("holder") ?? "").trim();
   const notes = String(formData.get("notes") ?? "").trim();
   const transactionId = String(formData.get("transaction_id") ?? "").trim();
+  const toHolder = parseToHolder(formData);
 
   if (!date) return { ok: false, error: "Falta la fecha" };
   if (!holder) return { ok: false, error: "Falta quién entrega" };
+  if (holder === (toHolder ?? "Mica")) return { ok: false, error: "Entrega y recibe la misma persona" };
   const m = parseEntregaAmounts(formData);
   if (!m.ok) return m;
 
   const res = await writeAction(
     (db) => db`
-      INSERT INTO entregas (date, holder, amount_usd, amount_ars, currency, transaction_id, notes)
-      VALUES (${date}, ${holder}, ${m.amountUsd}, ${m.amountArs}, ${m.currency},
+      INSERT INTO entregas (date, holder, to_holder, amount_usd, amount_ars, currency,
+                            transaction_id, notes)
+      VALUES (${date}, ${holder}, ${toHolder}, ${m.amountUsd}, ${m.amountArs}, ${m.currency},
               ${transactionId || null}, ${notes || null})`,
   );
   if (!res.ok) return res;
@@ -169,16 +222,18 @@ export async function updateEntrega(formData: FormData): Promise<ActionResult> {
   const date = String(formData.get("date") ?? "");
   const holder = String(formData.get("holder") ?? "").trim();
   const notes = String(formData.get("notes") ?? "").trim();
+  const toHolder = parseToHolder(formData);
   if (!id) return { ok: false, error: "Falta el id" };
   if (!date) return { ok: false, error: "Falta la fecha" };
   if (!holder) return { ok: false, error: "Falta quién entrega" };
+  if (holder === (toHolder ?? "Mica")) return { ok: false, error: "Entrega y recibe la misma persona" };
   const m = parseEntregaAmounts(formData);
   if (!m.ok) return m;
 
   const res = await writeAction(
     (db) => db`
       UPDATE entregas
-      SET date = ${date}, holder = ${holder}, amount_usd = ${m.amountUsd},
+      SET date = ${date}, holder = ${holder}, to_holder = ${toHolder}, amount_usd = ${m.amountUsd},
           amount_ars = ${m.amountArs}, currency = ${m.currency}, notes = ${notes || null}
       WHERE id = ${id}`,
   );
