@@ -37,11 +37,11 @@ function HolderPath({ t }: { t: Tx }) {
 
 /** Celda "Lo tiene": editable por doble-click (holder del cobro) y con el "+"
  *  para registrar a quién se le pasó la plata (casi siempre termina en Carlos). */
-function LoTieneCell({ t }: { t: Tx }) {
+function LoTieneCell({ t, className = td }: { t: Tx; className?: string }) {
   const holder = holderOf(t);
   return (
     <EditableTxCell id={t.id} field="holder" type="select" options={HOLDERS}
-      raw={holder ?? ""} className={`${td} whitespace-nowrap`}
+      raw={holder ?? ""} className={`${className} whitespace-nowrap`}
       after={holder && (t.entrega_id || holder !== "Santander")
         ? <EntregaPopup tx={t} holder={holder} /> : undefined}>
       <HolderPath t={t} />
@@ -49,10 +49,10 @@ function LoTieneCell({ t }: { t: Tx }) {
   );
 }
 
-function MetodoCell({ t }: { t: Tx }) {
+function MetodoCell({ t, className = td }: { t: Tx; className?: string }) {
   return (
     <EditableTxCell id={t.id} field="payment_method" type="select" options={PAYMENT_METHODS}
-      raw={t.payment_method ?? ""} className={`${td} whitespace-nowrap`}>
+      raw={t.payment_method ?? ""} className={`${className} whitespace-nowrap`}>
       {t.payment_method}
     </EditableTxCell>
   );
@@ -150,8 +150,10 @@ export default function IncomeGroupRows({ txs }: { txs: Tx[] }) {
   const holders = [...new Set(txs.map(holderOf).filter(Boolean))];
   return (
     <>
-      <tr className={rowCls}>
-        <td className={`${td} whitespace-nowrap`}>{fmtDate(main.date)}</td>
+      <tr className={open ? "bg-amber-100/70" : rowCls}>
+        <td className={`${td} whitespace-nowrap ${open ? "border-l-4 border-l-amber-400" : ""}`}>
+          {fmtDate(main.date)}
+        </td>
         <td className={`${td} max-w-56 font-medium`}>
           <button type="button" onClick={() => setOpen(!open)} title="Ver/editar seña y resto"
             className="mr-1 text-neutral-400 hover:text-neutral-700">{open ? "▾" : "▸"}</button>
@@ -171,25 +173,32 @@ export default function IncomeGroupRows({ txs }: { txs: Tx[] }) {
         )}
         <MetodoCell t={main} />
       </tr>
+      {/* partes desplegadas: fondo y borde de color para que se note el bloque,
+          sangría en el nombre (sin flechas: "marean") y separación al final */}
       {open &&
-        txs.map((t) => (
-          <tr key={t.id} className="bg-white text-neutral-500">
-            <EditableTxCell id={t.id} field="date" type="date" raw={t.date} className={`${td} whitespace-nowrap pl-4`}>
-              {fmtDate(t.date)}
-            </EditableTxCell>
-            <td className={`${td} italic`}>
-              ↳ {t.part === "sena" ? "seña" : t.part === "resto" ? "resto" : "cobro"}
-              {t.paid_on && <span className="ml-1 text-neutral-400">(pagó {fmtDate(t.paid_on)})</span>}
-              <NotePopup kind="tx" id={t.id} notes={t.notes} label={t.description} />
-            </td>
-            <EditableTxCell id={t.id} field="amount_usd" type="number" raw={t.amount_usd ?? ""}
-              className={`${td} text-right tabular-nums`}>
-              {fmtUSD(t.amount_usd)}
-            </EditableTxCell>
-            <LoTieneCell t={t} />
-            <MetodoCell t={t} />
-          </tr>
-        ))}
+        txs.map((t, i) => {
+          const last = i === txs.length - 1;
+          const cell = `px-2 ${i === 0 ? "pt-2" : "pt-1"} ${last ? "pb-3 border-b-2 border-amber-300" : "pb-1"}`;
+          return (
+            <tr key={t.id} className="bg-amber-50/70 text-neutral-600">
+              <EditableTxCell id={t.id} field="date" type="date" raw={t.date}
+                className={`${cell} whitespace-nowrap border-l-4 border-l-amber-400`}>
+                {fmtDate(t.date)}
+              </EditableTxCell>
+              <td className={`${cell} pl-8`}>
+                {t.part === "sena" ? "Seña" : t.part === "resto" ? "Resto" : "Cobro"}
+                {t.paid_on && <span className="ml-1 text-neutral-400">(pagó {fmtDate(t.paid_on)})</span>}
+                <NotePopup kind="tx" id={t.id} notes={t.notes} label={t.description} />
+              </td>
+              <EditableTxCell id={t.id} field="amount_usd" type="number" raw={t.amount_usd ?? ""}
+                className={`${cell} text-right tabular-nums`}>
+                {fmtUSD(t.amount_usd)}
+              </EditableTxCell>
+              <LoTieneCell t={t} className={cell} />
+              <MetodoCell t={t} className={cell} />
+            </tr>
+          );
+        })}
     </>
   );
 }
