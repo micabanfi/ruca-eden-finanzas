@@ -14,7 +14,33 @@ function revalidate() {
   revalidatePath("/resumen");
 }
 
-export async function addEgreso(formData: FormData): Promise<ActionResult> {
+/** Cancela un egreso (soft-delete, regla de Mimi: nunca borrar). Deja de sumar
+ *  en todos lados (saldo Santander, deudas, vistas v_) y se ve en "Egresos
+ *  cancelados" con Restaurar. */
+export async function cancelEgreso(id: string): Promise<ActionResult> {
+  if (!id) return { ok: false, error: "Falta el id" };
+  const res = await writeAction(
+    (db) => db`UPDATE transactions SET cancelled_at = now()
+               WHERE id = ${id} AND kind = 'egreso' AND cancelled_at IS NULL`,
+  );
+  if (!res.ok) return res;
+  revalidate();
+  return { ok: true };
+}
+
+export async function restoreEgreso(id: string): Promise<ActionResult> {
+  if (!id) return { ok: false, error: "Falta el id" };
+  const res = await writeAction(
+    (db) => db`UPDATE transactions SET cancelled_at = NULL WHERE id = ${id} AND kind = 'egreso'`,
+  );
+  if (!res.ok) return res;
+  revalidate();
+  return { ok: true };
+}
+
+export async function addEgreso(
+  formData: FormData,
+): Promise<ActionResult & { id?: string }> {
   const date = String(formData.get("date") ?? "");
   const description = String(formData.get("description") ?? "").trim();
   const amountArs = Number(formData.get("amount_ars"));
@@ -31,18 +57,21 @@ export async function addEgreso(formData: FormData): Promise<ActionResult> {
   if (!category) return { ok: false, error: "Falta el tipo de pago" };
 
   const amountUsd = amountArs / blueRate;
-  const res = await writeAction(
-    (db) => db`
+  let newId: string | undefined;
+  const res = await writeAction(async (db) => {
+    const [row] = await db<{ id: string }[]>`
       INSERT INTO transactions
         (kind, date, description, amount_ars, amount_usd, blue_rate,
          category_raw, category, payment_method_raw, payment_method, notes, source_sheet)
       VALUES ('egreso', ${date}, ${description || null}, ${amountArs}, ${amountUsd},
               ${blueRate}, ${category}, ${category}, ${paymentMethod || null},
-              ${paymentMethod || null}, ${notes || null}, 'app')`,
-  );
+              ${paymentMethod || null}, ${notes || null}, 'app')
+      RETURNING id::text AS id`;
+    newId = row?.id;
+  });
   if (!res.ok) return res;
   revalidate();
-  return { ok: true };
+  return { ok: true, id: newId };
 }
 
 // --- inline cell editing (egresos) ------------------------------------------

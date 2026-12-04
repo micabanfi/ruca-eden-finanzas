@@ -18,6 +18,8 @@ export interface Tx {
   /** true si el ingreso está ligado a una reserva cancelada (canceló tarde y
    *  se le cobró igual la seña/penalidad) → se resalta en rojo. */
   from_cancelled: boolean;
+  /** egreso cancelado (soft-delete): no suma, va a "Egresos cancelados" */
+  cancelled: boolean;
   // Entrega activa atada a este cobro (si la hay): cuando existe, la columna
   // "Metodo Pago" muestra "holder → mica" y el "+" abre el popup con su info.
   entrega_id: string | null;
@@ -53,6 +55,7 @@ export async function getTransactionsByYear(year: number): Promise<Tx[]> {
            t.amount_ars, t.amount_usd, t.blue_rate, t.category, t.payment_method,
            t.notes, t.holder, t.reservation_id, t.currency,
            (r.cancelled_at IS NOT NULL) AS from_cancelled,
+           (t.cancelled_at IS NOT NULL) AS cancelled,
            e.id::text AS entrega_id, to_char(e.date,'YYYY-MM-DD') AS entrega_date,
            e.holder AS entrega_holder, e.amount_usd AS entrega_amount_usd,
            e.amount_ars AS entrega_amount_ars, e.currency AS entrega_currency,

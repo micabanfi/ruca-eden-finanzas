@@ -1,4 +1,5 @@
 import EditableTxCell from "@/components/EditableTxCell";
+import EgresoCancelButton from "@/components/EgresoCancelButton";
 import IncomeGroupRows from "@/components/IncomeGroupRows";
 import NotePopup from "@/components/NotePopup";
 import PendingCobroRow from "@/components/PendingCobroRow";
@@ -28,7 +29,8 @@ export default function TransactionsTables({
   categories?: string[];
 }) {
   const ingresos = txs.filter((t) => t.kind === "ingreso");
-  const egresos = txs.filter((t) => t.kind === "egreso");
+  const egresos = txs.filter((t) => t.kind === "egreso" && !t.cancelled);
+  const cancelados = txs.filter((t) => t.kind === "egreso" && t.cancelled);
 
   // agrupar cobros de la misma reserva (seña + resto): una sola fila por reserva
   const byRes = new Map<string, Tx[]>();
@@ -90,14 +92,14 @@ export default function TransactionsTables({
             <thead>
               <tr>
                 {["Fecha", "Descripcion", "Precio", "Metodo Pago", "Valor Blue",
-                  "Precio Blue", "Tipo de pago"].map((h) => (
-                  <th key={h} className={th}>{h}</th>
+                  "Precio Blue", "Tipo de pago", ""].map((h, i) => (
+                  <th key={i} className={th}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {egresos.map((t) => (
-                <tr key={t.id} className="group odd:bg-neutral-50 hover:bg-amber-50">
+                <tr key={t.id} data-tx-id={t.id} className="group odd:bg-neutral-50 hover:bg-amber-50">
                   <EditableTxCell id={t.id} field="date" type="date" raw={t.date} className={`${td} whitespace-nowrap`}>
                     {fmtDate(t.date)}
                   </EditableTxCell>
@@ -122,11 +124,37 @@ export default function TransactionsTables({
                       <span className="rounded bg-neutral-100 px-1.5 py-0.5">{t.category}</span>
                     )}
                   </EditableTxCell>
+                  <td className={`${td} w-6 text-center`}>
+                    <EgresoCancelButton id={t.id} label={t.description} />
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        {cancelados.length > 0 && (
+          <details className="mt-2 rounded border border-neutral-200 bg-neutral-50 text-xs">
+            <summary className="cursor-pointer px-2 py-1 font-semibold text-neutral-600">
+              Egresos cancelados · {cancelados.length} (no suman)
+            </summary>
+            <table className="w-full border-collapse">
+              <tbody>
+                {cancelados.map((t) => (
+                  <tr key={t.id} className="text-neutral-500">
+                    <td className={`${td} whitespace-nowrap`}>{fmtDate(t.date)}</td>
+                    <td className={`${td} line-through`}>{t.description}</td>
+                    <td className={`${td} text-right tabular-nums line-through`}>{fmtARS(t.amount_ars, 2)}</td>
+                    <td className={`${td} whitespace-nowrap`}>{t.payment_method}</td>
+                    <td className={`${td} max-w-64 truncate`} title={t.notes ?? ""}>{t.notes}</td>
+                    <td className={`${td} text-right`}>
+                      <EgresoCancelButton id={t.id} label={t.description} restore />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        )}
       </section>
     </div>
   );
