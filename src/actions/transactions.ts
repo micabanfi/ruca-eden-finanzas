@@ -101,6 +101,17 @@ export async function updateTransaction(
     return { ok: true };
   }
 
+  // cuándo entró la plata de una seña/resto (vacío = sin dato)
+  if (field === "paid_on") {
+    if (v && !TX_DATE_RE.test(v)) return { ok: false, error: "Fecha inválida" };
+    const res = await writeAction(
+      (db) => db`UPDATE transactions SET paid_on = ${v || null} WHERE id = ${id}`,
+    );
+    if (!res.ok) return res;
+    revalidate();
+    return { ok: true };
+  }
+
   // quién tiene la plata de un ingreso (editable desde Ingresos Inquilinos)
   if (field === "holder") {
     const res = await writeAction(

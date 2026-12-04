@@ -8,9 +8,20 @@ import EntregaPopup from "@/components/EntregaPopup";
 import NotePopup from "@/components/NotePopup";
 import type { Tx } from "@/db/transactions";
 import { HOLDERS, PAYMENT_METHODS } from "@/lib/catalog";
-import { fmtDate, fmtUSD } from "@/lib/format";
+import { fmtARS, fmtDate, fmtUSD } from "@/lib/format";
 
 const td = "border-b border-neutral-100 px-2 py-1";
+
+/** Lo que entró en pesos, si el cobro fue en pesos: "($794.400)". El precio
+ *  de la columna sigue en USD (es el valor del alquiler). */
+function Pesos({ t }: { t: Tx }) {
+  if (t.currency !== "ARS" || !(Number(t.amount_ars) > 0)) return null;
+  return (
+    <span className="ml-1 text-neutral-500" title="Pagó en pesos">
+      ({fmtARS(t.amount_ars)})
+    </span>
+  );
+}
 
 // holder efectivo: campo nuevo, o inferido del método de pago histórico
 // ("gus…" → Gustavo; paypal/airbnb → Paypal, los payouts de Airbnb caen ahí)
@@ -137,6 +148,7 @@ export default function IncomeGroupRows({ txs }: { txs: Tx[] }) {
           after={<><NotePopup kind="tx" id={t.id} notes={t.notes} label={t.description} />{cancelBadge}<Mismatch txs={txs} /></>}>
           <span className="inline-block max-w-36 truncate align-bottom">{t.description}</span>
           {t.cabin && t.reservation_id && <span className="ml-1 text-neutral-400">({t.cabin})</span>}
+          <Pesos t={t} />
         </EditableTxCell>
         <EditableTxCell id={t.id} field="amount_usd" type="number" raw={t.amount_usd ?? ""}
           className={`${td} text-right tabular-nums`}>
@@ -188,13 +200,19 @@ export default function IncomeGroupRows({ txs }: { txs: Tx[] }) {
           const cell = `px-2 ${i === 0 ? "pt-2" : "pt-1"} ${last ? "pb-3 border-b-2 border-amber-300" : "pb-1"}`;
           return (
             <tr key={t.id} className="bg-amber-50/70 text-neutral-600">
-              <EditableTxCell id={t.id} field="date" type="date" raw={t.date}
+              {/* en las partes, la fecha es cuándo entró la plata (la del checkin
+                  ya está en la fila de arriba) */}
+              <EditableTxCell id={t.id} field="paid_on" type="date" raw={t.paid_on ?? ""}
                 className={`${cell} whitespace-nowrap border-l-4 border-l-amber-400`}>
-                {fmtDate(t.date)}
+                {t.paid_on ? (
+                  <span title="Cuándo entró la plata">{fmtDate(t.paid_on)}</span>
+                ) : (
+                  <span className="text-amber-700" title="Falta cuándo entró la plata: doble click para cargarla">¿fecha?</span>
+                )}
               </EditableTxCell>
               <td className={`${cell} pl-8`}>
                 {t.part === "sena" ? "Seña" : t.part === "resto" ? "Resto" : "Cobro"}
-                {t.paid_on && <span className="ml-1 text-neutral-400">(pagó {fmtDate(t.paid_on)})</span>}
+                <Pesos t={t} />
                 <NotePopup kind="tx" id={t.id} notes={t.notes} label={t.description} />
               </td>
               <EditableTxCell id={t.id} field="amount_usd" type="number" raw={t.amount_usd ?? ""}
