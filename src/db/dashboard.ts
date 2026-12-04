@@ -378,7 +378,7 @@ export async function getPorCabana(year: number | null): Promise<CabinRow[]> {
            END AS bucket,
            ROUND(SUM(amount_usd),2) AS usd
     FROM transactions
-    WHERE kind='egreso' AND date >= ${desde} AND date < ${hasta}
+    WHERE kind='egreso' AND cancelled_at IS NULL AND date >= ${desde} AND date < ${hasta}
     GROUP BY 1`;
   const buckets = new Map(egr.map((r) => [r.bucket, Number(r.usd ?? 0)]));
   // Recambios = entradas-salidas. La limpieza y la lavandería se pagan por
@@ -529,7 +529,7 @@ export async function getGastosPorGrupo(year: number | null): Promise<NamedAmoun
            END AS grupo,
            ROUND(SUM(amount_usd),2) AS usd, COUNT(*) AS n
     FROM transactions
-    WHERE kind='egreso' AND amount_usd IS NOT NULL
+    WHERE kind='egreso' AND cancelled_at IS NULL AND amount_usd IS NOT NULL
       AND date >= ${desde} AND date < ${hasta}
     GROUP BY 1 ORDER BY 2 DESC`;
   return rows.map((r) => ({ nombre: r.grupo, usd: Number(r.usd), n: Number(r.n) }));
@@ -574,7 +574,7 @@ export async function getGastosVariosRows(year: number | null): Promise<VarioRow
              ELSE 'Otros varios'
            END AS grupo
     FROM transactions
-    WHERE kind='egreso' AND category='Gastos Varios' AND amount_usd IS NOT NULL
+    WHERE kind='egreso' AND cancelled_at IS NULL AND category='Gastos Varios' AND amount_usd IS NOT NULL
       AND date >= ${desde} AND date < ${hasta}
     ORDER BY date DESC, id DESC`;
   return rows.map((r) => ({

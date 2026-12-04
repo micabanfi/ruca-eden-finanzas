@@ -135,6 +135,15 @@ serverless, así que:
   la planilla (7.967,64 al 05/05/2026) + gastos con Micaela MP posteriores − pagos.
   "Le debemos a Carlos" = gastos Carlos + Carlos Amex − lo que recibió − pagos.
   Todo al fondo del Dashboard (`DeudasPanel`).
+- **Cancelar egresos (2026-12-03):** `transactions.cancelled_at` (soft). ✕ al
+  pasar el mouse por la fila → "Egresos cancelados" (plegable, con Restaurar).
+  **Toda consulta que sume egresos lleva `AND cancelled_at IS NULL`** (cuenta,
+  deudas, resumen, dashboard y las vistas `v_monthly_summary`, `v_pagos_fijos`,
+  `v_pagos_fijos_sheet`). Si agregás una consulta nueva sobre egresos, filtralo.
+- **Alta de egreso:** `onSubmit` (no `<form action>`: React 19 vaciaba el form
+  aunque fallara el guardado), borrador en localStorage, blue traído al enviar
+  si faltaba, y la fila nueva destella (`tr[data-tx-id]` + `.row-flash` en
+  `globals.css`).
 - Feature reciente: **cancelar con cobro** — si una reserva se cancela tarde y se
   cobró seña/penalidad, `cancelReservation` crea un ingreso vinculado; en
   Ingresos/Egresos se resalta en rojo detectando `reservations.cancelled_at`

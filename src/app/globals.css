@@ -23,3 +23,13 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Destello de la fila recién agregada (ExpenseForm → data-tx-id): fondo verde
+   que se apaga en ~3s + borde, para confirmar de un vistazo que se guardó. */
+@keyframes row-flash {
+  0%, 30% { background-color: #86efac; box-shadow: inset 4px 0 0 #15803d; }
+  100% { background-color: transparent; box-shadow: inset 4px 0 0 transparent; }
+}
+.row-flash > td {
+  animation: row-flash 3.5s ease-out;
+}

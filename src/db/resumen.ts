@@ -40,7 +40,7 @@ export interface Ajuste {
 export async function getAjustes(): Promise<Ajuste[]> {
   return sql<Ajuste[]>`
     SELECT id, to_char(date,'YYYY-MM-DD') AS date, description, amount_usd, notes
-    FROM transactions WHERE category = 'Ajuste' ORDER BY date`;
+    FROM transactions WHERE category = 'Ajuste' AND cancelled_at IS NULL ORDER BY date`;
 }
 
 /** Control: egresos crudos (por fecha de pago) vs matriz Pagos Fijos (mes vencido,
@@ -58,7 +58,7 @@ export async function getControlEgresos(): Promise<ControlYear[]> {
     WITH raw AS (
       SELECT to_char(date,'YYYY') AS anio, COUNT(*) AS n_tx,
              ROUND(SUM(amount_ars),2) AS ars, ROUND(SUM(amount_usd),2) AS usd
-      FROM transactions WHERE kind='egreso' GROUP BY 1
+      FROM transactions WHERE kind='egreso' AND cancelled_at IS NULL GROUP BY 1
     ), matriz AS (
       SELECT left(mes,4) AS anio, ROUND(SUM(usd),2) AS matriz_usd
       FROM v_pagos_fijos_sheet
@@ -84,11 +84,11 @@ export async function getProblemTxs(): Promise<ProblemTx[]> {
   return sql<ProblemTx[]>`
     SELECT id, to_char(date,'YYYY-MM-DD') AS date, description, category,
            amount_ars, amount_usd, 'sin categoría' AS issue
-    FROM transactions WHERE kind='egreso' AND category IS NULL
+    FROM transactions WHERE kind='egreso' AND cancelled_at IS NULL AND category IS NULL
     UNION ALL
     SELECT id, to_char(date,'YYYY-MM-DD') AS date, description, category,
            amount_ars, amount_usd, 'sin USD' AS issue
-    FROM transactions WHERE kind='egreso' AND amount_usd IS NULL
+    FROM transactions WHERE kind='egreso' AND cancelled_at IS NULL AND amount_usd IS NULL
     ORDER BY date`;
 }
 
@@ -108,7 +108,7 @@ export async function getShiftMoves(): Promise<ShiftMove[]> {
            ROUND(SUM(t.amount_usd),2) AS usd, COUNT(*) AS n
     FROM transactions t
     JOIN category_map cm ON cm.canonical = t.category
-    WHERE t.kind='egreso' AND cm.month_shift > 0
+    WHERE t.kind='egreso' AND t.cancelled_at IS NULL AND cm.month_shift > 0
       AND to_char((t.date - (cm.month_shift || ' months')::interval)::date,'YYYY')
           <> to_char(t.date,'YYYY')
     GROUP BY 1, 2 ORDER BY 1`;

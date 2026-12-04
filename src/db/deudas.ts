@@ -30,7 +30,7 @@ export async function getEgresosPorMetodo(): Promise<MetodoEgreso[]> {
     SELECT extract(year FROM date)::int AS year, ${BUCKET} AS metodo,
            ROUND(SUM(amount_usd), 2) AS usd, COUNT(*) AS n
     FROM transactions
-    WHERE kind = 'egreso' AND amount_usd IS NOT NULL
+    WHERE kind = 'egreso' AND cancelled_at IS NULL AND amount_usd IS NOT NULL
     GROUP BY 1, 2 ORDER BY 1, 3 DESC`;
   return rows.map((r) => ({ year: Number(r.year), metodo: r.metodo, usd: Number(r.usd), n: Number(r.n) }));
 }
@@ -54,7 +54,7 @@ export async function getCarlosPorAnio(): Promise<CarlosAnio[]> {
       FROM entregas WHERE cancelled_at IS NULL AND to_holder = 'Carlos'
     ), pag AS (
       SELECT extract(year FROM date)::int AS y, ${BUCKET} AS b, COALESCE(amount_usd, 0) AS usd
-      FROM transactions WHERE kind = 'egreso'
+      FROM transactions WHERE kind = 'egreso' AND cancelled_at IS NULL
     ), ys AS (SELECT y FROM rec UNION SELECT y FROM pag WHERE b IN ('Carlos', 'Carlos Amex'))
     SELECT ys.y AS year,
            ROUND(COALESCE((SELECT SUM(usd) FROM rec WHERE rec.y = ys.y), 0), 2) AS recibio,
@@ -91,11 +91,11 @@ export async function getDeudaMica(): Promise<DeudaMica> {
     SELECT (SELECT amount_usd FROM si) AS si,
            (SELECT to_char(date, 'YYYY-MM-DD') FROM si) AS sf,
            COALESCE((SELECT SUM(amount_usd) FROM transactions
-                     WHERE kind = 'egreso' AND payment_method ~* 'mica(ela)? mp'
+                     WHERE kind = 'egreso' AND cancelled_at IS NULL AND payment_method ~* 'mica(ela)? mp'
                        AND payment_method !~* 'carlos'
                        AND date > COALESCE((SELECT date FROM si), DATE '1900-01-01')), 0) AS mp,
            (SELECT COUNT(*) FROM transactions
-             WHERE kind = 'egreso' AND payment_method ~* 'mica(ela)? mp'
+             WHERE kind = 'egreso' AND cancelled_at IS NULL AND payment_method ~* 'mica(ela)? mp'
                AND payment_method !~* 'carlos'
                AND date > COALESCE((SELECT date FROM si), DATE '1900-01-01')) AS n,
            COALESCE((SELECT SUM(amount_usd) FROM deudas

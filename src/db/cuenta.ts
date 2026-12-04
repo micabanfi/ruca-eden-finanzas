@@ -48,7 +48,7 @@ export async function getCuentaSaldo(): Promise<CuentaSaldo> {
       UNION ALL
       SELECT -COALESCE(amount_ars, 0), 0
       FROM transactions
-      WHERE kind = 'egreso' AND ${CUENTA_METHOD}
+      WHERE kind = 'egreso' AND cancelled_at IS NULL AND ${CUENTA_METHOD}
         AND date > (SELECT d FROM cutoff)
     )
     SELECT ROUND(COALESCE(SUM(delta_ars), 0), 2) AS saldo_ars,
@@ -110,7 +110,7 @@ export async function getCuentaMovimientos(): Promise<CuentaMov[]> {
            'Egreso' || COALESCE(' · ' || description, ''),
            -COALESCE(amount_ars, 0), 0, 'egreso', 'egreso', false
     FROM transactions
-    WHERE kind = 'egreso' AND ${CUENTA_METHOD}
+    WHERE kind = 'egreso' AND cancelled_at IS NULL AND ${CUENTA_METHOD}
       AND date > (SELECT d FROM cutoff)
     ORDER BY date DESC, id DESC NULLS LAST`;
 }
